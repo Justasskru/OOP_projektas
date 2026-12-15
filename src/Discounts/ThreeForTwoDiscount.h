@@ -1,6 +1,6 @@
 #pragma once
 #include "interfaces/IDiscountStrategy.h"
-#include "orders/Order.h"
+#include "Orders/Order.h"
 
 class ThreeForTwoDiscount : public IDiscountStrategy {
 public:
