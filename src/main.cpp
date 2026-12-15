@@ -1,8 +1,7 @@
+// Konsolinė parduotuvė. Visa logika - ShopFacade (tas pats, kurį naudoja WinForms langas).
+#include <exception>
 #include <iomanip>
 #include <iostream>
-#include <memory>
-#include <optional>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -10,13 +9,7 @@
 #include <windows.h>
 #endif
 
-#include "Database/SqliteDatabase.h"
-#include "Orders/Order.h"
-#include "Orders/OrderPriceCalculator.h"
-#include "Products/SqliteProductCatalog.h"
-#include "Repositories/SqliteOrderRepository.h"
-#include "Services/OrderService.h"
-#include "Services/ReceiptPrinter.h"
+#include "Services/ShopFacade.h"
 #include "Services/ShopOptions.h"
 
 namespace {
@@ -40,84 +33,90 @@ int readInt(const std::string& prompt, int min, int max) {
     }
 }
 
-void printCatalog(const IProductCatalog& catalog) {
-    std::cout << "\nPrekės:\n";
-    for (int id = 1; id <= catalog.size(); ++id) {
-        const product& p = *catalog.findById(id);
-        std::cout << id << ". " << p.getDescription() << " - " << p.getPrice() << " EUR\n";
-    }
+// Meniu iš sąrašo; grąžina pasirinkto elemento indeksą (nuo 0).
+int choose(const std::string& title, const std::vector<std::string>& names) {
+    std::cout << '\n' << title << ":\n";
+    for (std::size_t i = 0; i < names.size(); ++i) std::cout << i + 1 << ". " << names[i] << '\n';
+    return readInt("Pasirinkimas: ", 1, static_cast<int>(names.size())) - 1;
 }
 
-void printCart(const Order& cart) {
-    if (cart.isEmpty()) {
+void printLines(const std::vector<LineInfo>& lines) {
+    for (const auto& line : lines)
+        std::cout << "- " << line.name << " x " << line.quantity << " = " << line.lineTotal << " EUR\n";
+}
+
+void addToCart(ShopFacade& shop) {
+    std::cout << "\nPrekės:\n";
+    int maxId = 0;
+    for (const auto& p : shop.products()) {
+        std::cout << p.id << ". " << p.description << " - " << p.price << " EUR\n";
+        if (p.id > maxId) maxId = p.id;
+    }
+    const int id = readInt("Prekės numeris (0 - atgal): ", 0, maxId);
+    if (id == 0) return;
+    const int quantity = readInt("Kiekis: ", 1, 100);
+    std::cout << (shop.addToCart(id, quantity) ? "Pridėta.\n" : "Tokios prekės nėra.\n");
+}
+
+void printCart(const ShopFacade& shop) {
+    const auto lines = shop.cart();
+    if (lines.empty()) {
         std::cout << "Krepšelis tuščias.\n";
         return;
     }
     std::cout << "\nKrepšelis:\n";
-    for (const auto& item : cart.getItems())
-        std::cout << "- " << item.getProduct().getName() << " x " << item.getQuantity() << '\n';
+    printLines(lines);
 }
 
-void addToCart(const IProductCatalog& catalog, Order& cart) {
-    printCatalog(catalog);
-    const int id = readInt("Prekės numeris (0 - atgal): ", 0, catalog.size());
-    if (id == 0) return;
-    const int quantity = readInt("Kiekis: ", 1, 100);
-    cart.addItem(*catalog.findById(id), quantity);
-    std::cout << "Pridėta.\n";
-}
-
-// Meniu sudaromas iš sąrašo, todėl naujam variantui šios funkcijos keisti nereikia.
-template <typename Option>
-const Option& choose(const std::string& title, const std::vector<Option>& options) {
-    std::cout << '\n' << title << ":\n";
-    int number = 1;
-    for (const auto& option : options)
-        std::cout << number++ << ". " << option.name << '\n';
-    const int choice = readInt("Pasirinkimas: ", 1, static_cast<int>(options.size()));
-    return options[static_cast<std::size_t>(choice - 1)];
-}
-
-struct Checkout {
-    OrderService& service;
-    const IPriceCalculator& calculator;
-    const ReceiptPrinter& printer;
-    const std::vector<DiscountOption>& discounts;
-    const std::vector<PaymentOption>& payments;
-};
-
-// true, jei užsakymas apmokėtas ir išsaugotas
-bool checkout(Order& cart, const Checkout& shop) {
-    if (cart.isEmpty()) {
+void checkout(ShopFacade& shop) {
+    if (shop.cart().empty()) {
         std::cout << "Krepšelis tuščias - nėra ką apmokėti.\n";
-        return false;
+        return;
     }
-    const auto discount = choose("Nuolaida", shop.discounts).create();
-    const double total = shop.calculator.calculate(cart, *discount);
-    std::cout << discount->getName() << ". Mokėti (su pristatymu): " << total << " EUR\n";
+    const int discount = choose("Nuolaida", shop.discounts());
+    std::cout << "Mokėti (su pristatymu): " << shop.total(discount) << " EUR\n";
 
-    const auto& paymentOption = choose("Mokėjimo būdas", shop.payments);
-    const auto payment = paymentOption.create(readLine(paymentOption.inputPrompt + ": "));
-    if (!shop.service.checkout(cart, *payment, *discount)) {
-        std::cout << "Mokėjimas nepavyko - patikrinkite duomenis. Krepšelis išsaugotas.\n";
-        return false;
-    }
-    shop.printer.print(cart, total, payment->getName());
-    const std::string details = payment->getDetails();
-    if (!details.empty()) std::cout << details << '\n';
-    return true;
+    const auto payments = shop.payments();
+    std::vector<std::string> names;
+    for (const auto& payment : payments) names.push_back(payment.name);
+    const int payment = choose("Mokėjimo būdas", names);
+    const std::string input =
+        readLine(payments[static_cast<std::size_t>(payment)].inputPrompt + ": ");
+
+    const CheckoutResult result = shop.checkout(discount, payment, input);
+    std::cout << result.message;
+    if (!result.message.empty() && result.message.back() != '\n') std::cout << '\n';
 }
 
-void printHistory(const IOrderRepository& repository) {
-    const auto orders = repository.getAll();
+void printHistory(const ShopFacade& shop) {
+    const auto orders = shop.history();
     if (orders.empty()) {
         std::cout << "Užsakymų dar nėra.\n";
         return;
     }
     for (const auto& order : orders) {
-        std::cout << "\nUžsakymas #" << order.getId() << ":\n";
-        for (const auto& item : order.getItems())
-            std::cout << "- " << item.getProduct().getName() << " x " << item.getQuantity() << '\n';
+        std::cout << "\nUžsakymas #" << order.id << ":\n";
+        printLines(order.lines);
+    }
+}
+
+void run(ShopFacade& shop) {
+    while (true) {
+        std::cout << "\n1. Įdėti prekę\n2. Krepšelis\n3. Apmokėti\n4. Išvalyti krepšelį\n"
+                  << "5. Užsakymų istorija\n0. Išeiti\n";
+        const int choice = readInt("Pasirinkimas: ", 0, 5);
+        if (choice == 0) return;
+        try {
+            switch (choice) {
+                case 1: addToCart(shop); break;
+                case 2: printCart(shop); break;
+                case 3: checkout(shop); break;
+                case 4: shop.clearCart(); std::cout << "Krepšelis išvalytas.\n"; break;
+                case 5: printHistory(shop); break;
+            }
+        } catch (const std::exception& error) {
+            std::cout << "Klaida: " << error.what() << '\n';
+        }
     }
 }
 
@@ -126,53 +125,18 @@ void printHistory(const IOrderRepository& repository) {
 int main() {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);   // lietuviškos raidės Windows konsolėje
+    SetConsoleCP(CP_UTF8);
 #endif
     std::cout << std::fixed << std::setprecision(2);
 
-    // Vienintelė vieta, kurioje parenkamos konkrečios realizacijos.
-    // Kitos galimybės: ProductCatalog (prekės kode), FileOrderRepository (CSV),
-    // InMemoryOrderRepository (tik atmintyje).
-    std::unique_ptr<SqliteDatabase> database;
-    std::unique_ptr<SqliteProductCatalog> catalogPtr;
-    std::unique_ptr<SqliteOrderRepository> repositoryPtr;
     try {
-        database = std::make_unique<SqliteDatabase>("shop.db");
-        catalogPtr = std::make_unique<SqliteProductCatalog>(*database);
-        repositoryPtr = std::make_unique<SqliteOrderRepository>(*database, *catalogPtr);
-    } catch (const std::runtime_error& error) {
+        ShopFacade shop("shop.db");   // ta pati duomenų bazė kaip WinForms lango
+        run(shop);
+    } catch (const InputClosed&) {
+        std::cout << '\n';
+    } catch (const std::exception& error) {
         std::cerr << "Klaida: " << error.what() << '\n';
         return 1;
     }
-    const SqliteProductCatalog& catalog = *catalogPtr;
-    SqliteOrderRepository& repository = *repositoryPtr;
-    const OrderPriceCalculator calculator;
-    OrderService service(repository, calculator);
-    const ReceiptPrinter printer(calculator);
-
-    // Nauja nuolaida ar mokėjimo būdas: žr. Services/ShopOptions.cpp
-    const auto discounts = makeDiscountOptions();
-    const auto payments = makePaymentOptions();
-    const Checkout shop{service, calculator, printer, discounts, payments};
-
-    try {
-        auto cart = std::make_unique<Order>();
-        while (true) {
-            std::cout << "\n1. Įdėti prekę\n2. Krepšelis\n3. Apmokėti\n"
-                      << "4. Užsakymų istorija\n0. Išeiti\n";
-            const int choice = readInt("Pasirinkimas: ", 0, 4);
-            if (choice == 0) break;
-            try {
-                if (choice == 1) addToCart(catalog, *cart);
-                else if (choice == 2) printCart(*cart);
-                else if (choice == 3) {
-                    if (checkout(*cart, shop))
-                        cart = std::make_unique<Order>();
-                } else printHistory(repository);
-            } catch (const std::runtime_error& error) {
-                std::cout << "Klaida: " << error.what() << '\n';
-            }
-        }
-    } catch (const InputClosed&) {
-        std::cout << '\n';
-    }
+    return 0;
 }

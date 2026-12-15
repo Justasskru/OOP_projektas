@@ -1,14 +1,18 @@
 #pragma once
 #include <iomanip>
 #include <sstream>
-#include "Products.h"
+#include <string>
+#include <utility>
+#include "Product.h"
 #include "interfaces/IShippable.h"
 
-class PhysicalProduct : public product, public IShippable {
+// Fizinė prekė - siunčiama, pristatymo kaina priklauso nuo svorio.
+class PhysicalProduct : public Product, public IShippable {
     double weight_;
+
 public:
     PhysicalProduct(std::string name, double price, double weight)
-        : product(std::move(name), price), weight_(weight) {}
+        : Product(std::move(name), price), weight_(weight) {}
 
     std::string getDescription() const override {
         std::ostringstream weight;

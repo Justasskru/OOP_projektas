@@ -20,19 +20,17 @@ SqliteOrderRepository::SqliteOrderRepository(SqliteDatabase& db, const IProductC
         "  quantity   INTEGER NOT NULL CHECK (quantity > 0),"
         "  PRIMARY KEY (order_id, product_id)"
         ");");
-
-    // Nauji užsakymų ID tęsiasi nuo didžiausio jau išsaugoto.
-    SqliteStatement maxId(db_, "SELECT MAX(id) FROM orders;");
-    if (maxId.step() && !maxId.isNull(0))
-        Order{maxId.columnInt(0)};   // Order(int) pakelia kitą laisvą ID
 }
 
-void SqliteOrderRepository::save(const Order& order) {
+void SqliteOrderRepository::save(Order& order) {
+    if (order.isSaved()) throw std::logic_error("Užsakymas jau išsaugotas");
+    if (order.isEmpty()) throw std::invalid_argument("Tuščio užsakymo išsaugoti negalima");
+
     SqliteTransaction transaction(db_);   // arba įrašomas visas užsakymas, arba nieko
 
-    SqliteStatement insertOrder(db_, "INSERT INTO orders (id) VALUES (?);");
-    insertOrder.bind(1, order.getId());
+    SqliteStatement insertOrder(db_, "INSERT INTO orders DEFAULT VALUES;");
     insertOrder.step();
+    const int orderId = db_.lastInsertId();   // ID suteikia duomenų bazė
 
     SqliteStatement insertItem(
         db_, "INSERT INTO order_items (order_id, product_id, quantity) VALUES (?, ?, ?);");
@@ -40,20 +38,21 @@ void SqliteOrderRepository::save(const Order& order) {
         const int productId = catalog_.idOf(item.getProduct());
         if (productId == 0)
             throw std::runtime_error("Prekės " + item.getProduct().getName() + " nėra kataloge");
-        insertItem.bind(1, order.getId());
+        insertItem.bind(1, orderId);
         insertItem.bind(2, productId);
         insertItem.bind(3, item.getQuantity());
         insertItem.step();
         insertItem.reset();
     }
     transaction.commit();
+    order.assignId(orderId);
 }
 
 std::vector<Order> SqliteOrderRepository::readOrders(SqliteStatement& select) const {
     std::vector<Order> orders;
     while (select.step()) {
         const int orderId = select.columnInt(0);
-        const product* found = catalog_.findById(select.columnInt(1));
+        const Product* found = catalog_.findById(select.columnInt(1));
         if (!found) continue;   // prekė pašalinta iš katalogo
 
         if (orders.empty() || orders.back().getId() != orderId)

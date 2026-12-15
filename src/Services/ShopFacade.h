@@ -3,9 +3,9 @@
 #include <string>
 #include <vector>
 
-// Fasadas grafinei sąsajai: viena paprasta klasė vietoje katalogo,
-// krepšelio, nuolaidų, mokėjimų ir SQLite saugyklos.
-// C# WinForms langas ją pasiekia per C sąsają (src/CApi/shop_api.h);
+// Fasadas: viena paprasta klasė vietoje katalogo, krepšelio, nuolaidų, mokėjimų
+// ir SQLite saugyklos. Ją naudoja konsolė (main.cpp) ir C# WinForms langas
+// (per C sąsają src/CApi/shop_api.h). Čia vienintelėje vietoje sujungiamos konkrečios klasės;
 // visa logika - ShopFacade.cpp (pimpl).
 
 struct ProductInfo {

@@ -1,18 +1,20 @@
 #include "Order.h"
+#include <stdexcept>
 
-Order::Order() : id_(nextId_++) {}
+Order::Order(int id) { assignId(id); }
 
-Order::Order(int id) : id_(id) {
-    if (id >= nextId_) nextId_ = id + 1;   
-}
-
-void Order::addItem(const product& product, int quantity) {
-   
-    for (auto& item : items_) {
-        if (&item.getProduct() == &product) {
-            item.increaseQuantity(quantity);
+void Order::addItem(const Product& item, int quantity) {
+    for (auto& existing : items_) {
+        if (&existing.getProduct() == &item) {
+            existing.increaseQuantity(quantity);
             return;
         }
     }
-    items_.emplace_back(product, quantity);  
+    items_.emplace_back(item, quantity);
+}
+
+void Order::assignId(int id) {
+    if (id <= 0) throw std::invalid_argument("Užsakymo ID turi būti teigiamas");
+    if (isSaved()) throw std::logic_error("Užsakymas jau turi ID");
+    id_ = id;
 }

@@ -1,18 +1,20 @@
 #pragma once
 #include <stdexcept>
-#include "Products/Products.h"
+#include "Products/Product.h"
 
+// Viena užsakymo eilutė: prekė ir kiekis.
+// Saugoma nuoroda į katalogo prekę, todėl katalogas turi gyvuoti ilgiau nei užsakymai.
 class OrderItem {
-    const product* product_;  
+    const Product* product_;
     int quantity_;
+
 public:
-    OrderItem(const product& product, int quantity)
-        : product_(&product), quantity_(quantity) {
+    OrderItem(const Product& item, int quantity) : product_(&item), quantity_(quantity) {
         if (quantity <= 0)
             throw std::invalid_argument("Kiekis turi būti didesnis už 0");
     }
 
-    const product& getProduct() const { return *product_; }
+    const Product& getProduct() const { return *product_; }
     int getQuantity() const { return quantity_; }
 
     void increaseQuantity(int amount) {

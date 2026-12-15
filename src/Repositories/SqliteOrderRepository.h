@@ -15,7 +15,7 @@ class SqliteOrderRepository : public IOrderRepository {
 public:
     SqliteOrderRepository(SqliteDatabase& db, const IProductCatalog& catalog);
 
-    void save(const Order& order) override;   // meta std::runtime_error
+    void save(Order& order) override;
     std::optional<Order> findById(int id) const override;
     std::vector<Order> getAll() const override;
 };

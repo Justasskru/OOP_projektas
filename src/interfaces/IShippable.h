@@ -1,5 +1,6 @@
 #pragma once
 
+// Prekė, kurią reikia pristatyti (tik fizinės prekės).
 class IShippable {
 public:
     virtual ~IShippable() = default;

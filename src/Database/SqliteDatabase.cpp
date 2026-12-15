@@ -35,6 +35,10 @@ void SqliteDatabase::execute(const std::string& sql) {
     }
 }
 
+int SqliteDatabase::lastInsertId() const {
+    return static_cast<int>(sqlite3_last_insert_rowid(db_));
+}
+
 // ===== SqliteStatement =====
 
 SqliteStatement::SqliteStatement(const SqliteDatabase& db, const std::string& sql)

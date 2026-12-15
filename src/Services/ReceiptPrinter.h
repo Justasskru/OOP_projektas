@@ -13,5 +13,6 @@ public:
     explicit ReceiptPrinter(const ILinePricer& pricer, std::ostream& out = std::cout)
         : pricer_(pricer), out_(out) {}
 
-    void print(const Order& order, double total, const std::string& paymentName) const;
+    void print(const Order& order, const std::string& discountName, double total,
+               const std::string& paymentName) const;
 };

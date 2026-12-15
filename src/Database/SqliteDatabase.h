@@ -16,6 +16,7 @@ public:
     SqliteDatabase& operator=(const SqliteDatabase&) = delete;
 
     void execute(const std::string& sql);   // SQL be rezultatų (CREATE, BEGIN, ...)
+    int lastInsertId() const;               // paskutinio INSERT eilutės ID
     sqlite3* handle() const { return db_; }
 };
 

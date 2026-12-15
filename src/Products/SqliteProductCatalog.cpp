@@ -56,12 +56,18 @@ void SqliteProductCatalog::load(SqliteDatabase& db) {
     }
 }
 
-const product* SqliteProductCatalog::findById(int id) const {
+std::vector<int> SqliteProductCatalog::ids() const {
+    std::vector<int> result;
+    for (const auto& entry : products_) result.push_back(entry.first);
+    return result;
+}
+
+const Product* SqliteProductCatalog::findById(int id) const {
     const auto found = products_.find(id);
     return found == products_.end() ? nullptr : found->second.get();
 }
 
-int SqliteProductCatalog::idOf(const product& wanted) const {
+int SqliteProductCatalog::idOf(const Product& wanted) const {
     for (const auto& [id, p] : products_)
         if (p.get() == &wanted) return id;
     return 0;

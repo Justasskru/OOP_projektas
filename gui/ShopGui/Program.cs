@@ -10,8 +10,8 @@ internal static class Program
         ShopClient shop;
         try
         {
-            // Duomenų bazė laikoma šalia .exe failo
-            shop = new ShopClient(Path.Combine(AppContext.BaseDirectory, "shop.db"));
+            // Ta pati duomenų bazė kaip konsolės: shop.db aplanke, iš kurio paleista programa
+            shop = new ShopClient("shop.db");
         }
         catch (Exception error) when (error is ShopException or DllNotFoundException or BadImageFormatException)
         {

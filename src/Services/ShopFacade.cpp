@@ -19,14 +19,13 @@ struct ShopFacade::Impl {
     OrderService service;
     std::vector<DiscountOption> discountOptions = makeDiscountOptions();
     std::vector<PaymentOption> paymentOptions = makePaymentOptions();
-    std::unique_ptr<Order> cart;   // kuriamas po repository, kad ID tęstųsi
+    Order cart;   // dar neišsaugotas užsakymas
 
     explicit Impl(const std::string& path)
         : database(path),
           catalog(database),
           repository(database, catalog),
-          service(repository, calculator),
-          cart(std::make_unique<Order>()) {}
+          service(repository, calculator) {}
 
     std::vector<LineInfo> lines(const Order& order) const {
         std::vector<LineInfo> result;
@@ -50,9 +49,10 @@ ShopFacade::~ShopFacade() = default;
 
 std::vector<ProductInfo> ShopFacade::products() const {
     std::vector<ProductInfo> result;
-    for (int id = 1; id <= impl_->catalog.size(); ++id)
-        if (const product* p = impl_->catalog.findById(id))
-            result.push_back({id, p->getDescription(), p->getPrice()});
+    for (const int id : impl_->catalog.ids()) {
+        const Product* p = impl_->catalog.findById(id);
+        result.push_back({id, p->getDescription(), p->getPrice()});
+    }
     return result;
 }
 
@@ -70,24 +70,24 @@ std::vector<PaymentInfo> ShopFacade::payments() const {
 }
 
 bool ShopFacade::addToCart(int productId, int quantity) {
-    const product* found = impl_->catalog.findById(productId);
+    const Product* found = impl_->catalog.findById(productId);
     if (!found || quantity <= 0) return false;
-    impl_->cart->addItem(*found, quantity);
+    impl_->cart.addItem(*found, quantity);
     return true;
 }
 
-void ShopFacade::clearCart() { impl_->cart->clear(); }
+void ShopFacade::clearCart() { impl_->cart.clear(); }
 
-std::vector<LineInfo> ShopFacade::cart() const { return impl_->lines(*impl_->cart); }
+std::vector<LineInfo> ShopFacade::cart() const { return impl_->lines(impl_->cart); }
 
 double ShopFacade::total(int discountIndex) const {
     const auto discount = impl_->discountAt(discountIndex).create();
-    return impl_->calculator.calculate(*impl_->cart, *discount);
+    return impl_->calculator.calculate(impl_->cart, *discount);
 }
 
 CheckoutResult ShopFacade::checkout(int discountIndex, int paymentIndex,
                                     const std::string& paymentInput) {
-    Order& cart = *impl_->cart;
+    Order& cart = impl_->cart;
     if (cart.isEmpty()) return {false, "Krepšelis tuščias - nėra ką apmokėti."};
     if (paymentIndex < 0 || paymentIndex >= static_cast<int>(impl_->paymentOptions.size()))
         return {false, "Pasirinkite mokėjimo būdą."};
@@ -99,14 +99,15 @@ CheckoutResult ShopFacade::checkout(int discountIndex, int paymentIndex,
         const double total = impl_->calculator.calculate(cart, *discount);
 
         if (!impl_->service.checkout(cart, *payment, *discount))
-            return {false, "Mokėjimas nepavyko - patikrinkite duomenis. Krepšelis išsaugotas."};
+            return {false, "Mokėjimas nepavyko - patikrinkite mokėjimo duomenis. Krepšelis nepakeistas."};
 
         std::ostringstream receipt;
-        ReceiptPrinter(impl_->calculator, receipt).print(cart, total, payment->getName());
+        ReceiptPrinter(impl_->calculator, receipt)
+            .print(cart, discount->getName(), total, payment->getName());
         const std::string details = payment->getDetails();
         if (!details.empty()) receipt << details << '\n';
 
-        impl_->cart = std::make_unique<Order>();   // naujas krepšelis naujam užsakymui
+        cart = Order();   // naujas krepšelis kitam užsakymui
         return {true, receipt.str()};
     } catch (const std::exception& error) {
         return {false, std::string("Klaida: ") + error.what()};

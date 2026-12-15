@@ -1,20 +1,18 @@
-#pragma once 
+#pragma once
 #include <string>
 #include <utility>
 
-class product {
+// Bazinė prekės klasė. Konkrečios rūšys: PhysicalProduct, DigitalProduct.
+class Product {
     std::string name_;
     double price_;
 
 public:
-    product(std::string name, double price) 
-    : name_(std::move(name)), price_(price) {}
-    virtual ~product() = default;
+    Product(std::string name, double price) : name_(std::move(name)), price_(price) {}
+    virtual ~Product() = default;
 
-    std::string getName() const { return name_; }
+    const std::string& getName() const { return name_; }
     double getPrice() const { return price_; }
 
-    virtual std::string getDescription() const=0;
-    
-
+    virtual std::string getDescription() const = 0;
 };
