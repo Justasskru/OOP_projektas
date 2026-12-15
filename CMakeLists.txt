@@ -3,16 +3,21 @@ project(ShopOOP CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Statinė biblioteka įdedama į DLL, todėl jos kodas turi būti PIC
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# Iš DLL eksportuojamos tik shop_* funkcijos (SHOP_API)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+# MSVC: C++ runtime įkompiliuojamas, kad DLL neprireiktų VC++ Redistributable
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 if(MSVC)
     add_compile_options(/utf-8)   # šaltiniai UTF-8
-    # /RTC1 (Debug numatytasis) nesuderinamas su /clr, kurio reikia WinForms langui
-    string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
 endif()
 
 # ===== Bendra logika (prekės, užsakymai, nuolaidos, mokėjimai, SQLite) =====
 file(GLOB_RECURSE CORE_SOURCES "src/*.cpp")
-list(FILTER CORE_SOURCES EXCLUDE REGEX "/src/(main\\.cpp|Gui/)")
+list(FILTER CORE_SOURCES EXCLUDE REGEX "/src/(main\\.cpp|CApi/)")
 add_library(shop_core STATIC ${CORE_SOURCES})
 target_include_directories(shop_core PUBLIC src)
 
@@ -33,15 +38,10 @@ endif()
 add_executable(shop src/main.cpp)
 target_link_libraries(shop PRIVATE shop_core)
 
-# ===== WinForms langas (C++/CLI, tik Windows + Visual Studio) =====
-if(MSVC AND CMAKE_GENERATOR MATCHES "Visual Studio")
-    add_executable(shop_gui WIN32 src/Gui/GuiMain.cpp src/Gui/MainForm.h)
-    target_link_libraries(shop_gui PRIVATE shop_core)
-    set_target_properties(shop_gui PROPERTIES
-        COMMON_LANGUAGE_RUNTIME ""                      # /clr
-        CXX_STANDARD 14                                 # /clr + .NET Framework
-        VS_DOTNET_TARGET_FRAMEWORK_VERSION "v4.7.2"
-        VS_DOTNET_REFERENCES "System;System.Drawing;System.Windows.Forms"
-        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
-    target_link_options(shop_gui PRIVATE /ENTRY:main)
-endif()
+# ===== DLL C# WinForms programai (gui/ShopGui) =====
+add_library(shop_native SHARED src/CApi/shop_api.cpp)
+target_link_libraries(shop_native PRIVATE shop_core)
+set_target_properties(shop_native PROPERTIES
+    # Visada build/native/ (be Debug/Release poaplankio) - iš ten ją pasiima C# projektas
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/native$<0:>"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/native$<0:>")
