@@ -98,4 +98,6 @@ $RECYCLE.BIN/
 # Jei FileOrderRepository rašo į orders.txt / orders.csv, nenorite jų commitinti:
 orders.txt
 orders.csv
+shop.db
+shop.db-journal
 data/

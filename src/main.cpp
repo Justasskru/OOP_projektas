@@ -1,4 +1,3 @@
-#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <memory>
@@ -11,18 +10,14 @@
 #include <windows.h>
 #endif
 
-#include "Discounts/NoDiscount.h"
-#include "Discounts/PercentDiscount.h"
-#include "Discounts/ThreeForTwoDiscount.h"
+#include "Database/SqliteDatabase.h"
 #include "Orders/Order.h"
 #include "Orders/OrderPriceCalculator.h"
-#include "Payments/CardPayment.h"
-#include "Payments/CashPayment.h"
-#include "Payments/PayPalPayment.h"
-#include "Products/ProductCatalog.h"
-#include "Repositories/FileOrderRepository.h"
+#include "Products/SqliteProductCatalog.h"
+#include "Repositories/SqliteOrderRepository.h"
 #include "Services/OrderService.h"
 #include "Services/ReceiptPrinter.h"
+#include "Services/ShopOptions.h"
 
 namespace {
 
@@ -34,18 +29,6 @@ std::string readLine(const std::string& prompt) {
     std::string line;
     if (!std::getline(std::cin, line)) throw InputClosed{};
     return line;
-}
-
-// Priima tik skaičių be pašalinių simbolių.
-std::optional<double> parseNumber(const std::string& text) {
-    try {
-        std::size_t used = 0;
-        const double value = std::stod(text, &used);
-        if (text.find_first_not_of(" \t\r", used) != std::string::npos) return std::nullopt;
-        return value;
-    } catch (const std::logic_error&) {
-        return std::nullopt;
-    }
 }
 
 int readInt(const std::string& prompt, int min, int max) {
@@ -84,30 +67,23 @@ void addToCart(const IProductCatalog& catalog, Order& cart) {
     std::cout << "Pridėta.\n";
 }
 
-// Meniu punktas: pavadinimas ir kaip sukurti objektą.
-template <typename T>
-struct Option {
-    std::string name;
-    std::function<std::unique_ptr<T>()> create;
-};
-
 // Meniu sudaromas iš sąrašo, todėl naujam variantui šios funkcijos keisti nereikia.
-template <typename T>
-std::unique_ptr<T> choose(const std::string& title, const std::vector<Option<T>>& options) {
+template <typename Option>
+const Option& choose(const std::string& title, const std::vector<Option>& options) {
     std::cout << '\n' << title << ":\n";
     int number = 1;
     for (const auto& option : options)
         std::cout << number++ << ". " << option.name << '\n';
     const int choice = readInt("Pasirinkimas: ", 1, static_cast<int>(options.size()));
-    return options[static_cast<std::size_t>(choice - 1)].create();
+    return options[static_cast<std::size_t>(choice - 1)];
 }
 
 struct Checkout {
     OrderService& service;
     const IPriceCalculator& calculator;
     const ReceiptPrinter& printer;
-    const std::vector<Option<IDiscountStrategy>>& discounts;
-    const std::vector<Option<IPaymentMethod>>& payments;
+    const std::vector<DiscountOption>& discounts;
+    const std::vector<PaymentOption>& payments;
 };
 
 // true, jei užsakymas apmokėtas ir išsaugotas
@@ -116,11 +92,12 @@ bool checkout(Order& cart, const Checkout& shop) {
         std::cout << "Krepšelis tuščias - nėra ką apmokėti.\n";
         return false;
     }
-    const auto discount = choose("Nuolaida", shop.discounts);
+    const auto discount = choose("Nuolaida", shop.discounts).create();
     const double total = shop.calculator.calculate(cart, *discount);
     std::cout << discount->getName() << ". Mokėti (su pristatymu): " << total << " EUR\n";
 
-    const auto payment = choose("Mokėjimo būdas", shop.payments);
+    const auto& paymentOption = choose("Mokėjimo būdas", shop.payments);
+    const auto payment = paymentOption.create(readLine(paymentOption.inputPrompt + ": "));
     if (!shop.service.checkout(cart, *payment, *discount)) {
         std::cout << "Mokėjimas nepavyko - patikrinkite duomenis. Krepšelis išsaugotas.\n";
         return false;
@@ -153,29 +130,28 @@ int main() {
     std::cout << std::fixed << std::setprecision(2);
 
     // Vienintelė vieta, kurioje parenkamos konkrečios realizacijos.
-    const ProductCatalog catalog;
-    // Saugoti tik atmintyje: InMemoryOrderRepository repository;
-    FileOrderRepository repository("orders.csv", catalog);
+    // Kitos galimybės: ProductCatalog (prekės kode), FileOrderRepository (CSV),
+    // InMemoryOrderRepository (tik atmintyje).
+    std::unique_ptr<SqliteDatabase> database;
+    std::unique_ptr<SqliteProductCatalog> catalogPtr;
+    std::unique_ptr<SqliteOrderRepository> repositoryPtr;
+    try {
+        database = std::make_unique<SqliteDatabase>("shop.db");
+        catalogPtr = std::make_unique<SqliteProductCatalog>(*database);
+        repositoryPtr = std::make_unique<SqliteOrderRepository>(*database, *catalogPtr);
+    } catch (const std::runtime_error& error) {
+        std::cerr << "Klaida: " << error.what() << '\n';
+        return 1;
+    }
+    const SqliteProductCatalog& catalog = *catalogPtr;
+    SqliteOrderRepository& repository = *repositoryPtr;
     const OrderPriceCalculator calculator;
     OrderService service(repository, calculator);
     const ReceiptPrinter printer(calculator);
 
-    // Nauja nuolaida ar mokėjimo būdas: nauja klasė ir viena eilutė šiame sąraše.
-    const std::vector<Option<IDiscountStrategy>> discounts{
-        {"Be nuolaidos", [] { return std::make_unique<NoDiscount>(); }},
-        {"Studento (10 %)", [] { return std::make_unique<PercentDiscount>(10, "Studento nuolaida"); }},
-        {"Pirk 3, mokėk 2", [] { return std::make_unique<ThreeForTwoDiscount>(); }},
-    };
-    const std::vector<Option<IPaymentMethod>> payments{
-        {"Banko kortelė", [] {
-             return std::make_unique<CardPayment>(readLine("Kortelės numeris (16 skaitmenų): "));
-         }},
-        {"PayPal", [] { return std::make_unique<PayPalPayment>(readLine("PayPal el. paštas: ")); }},
-        {"Grynieji", [] {
-             return std::make_unique<CashPayment>(
-                 parseNumber(readLine("Įnešama suma (EUR): ")).value_or(0.0));
-         }},
-    };
+    // Nauja nuolaida ar mokėjimo būdas: žr. Services/ShopOptions.cpp
+    const auto discounts = makeDiscountOptions();
+    const auto payments = makePaymentOptions();
     const Checkout shop{service, calculator, printer, discounts, payments};
 
     try {
