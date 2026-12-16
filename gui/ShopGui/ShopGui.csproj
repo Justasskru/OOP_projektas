@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ShopGui</RootNamespace>
+    <!-- C++ DLL sukompiliuota x64, todėl ir programa x64 -->
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- leidžia kompiliuoti ir ne Windows kompiuteryje (paleisti - tik Windows) -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</RepoRoot>
+    <NativeDll>$(RepoRoot)build/native/shop_native.dll</NativeDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <NativeSource Include="$(RepoRoot)src/**/*.cpp;$(RepoRoot)src/**/*.h;$(RepoRoot)build_native.bat" />
+  </ItemGroup>
+
+  <!-- Windows: C++ dalis (shop_native.dll) sukompiliuojama automatiškai per build_native.bat,
+       bet tik jei pasikeitė C++ failai. CMake ir specialus terminalas nereikalingi. -->
+  <Target Name="BuildNative" BeforeTargets="BeforeBuild" Condition="'$(OS)' == 'Windows_NT'"
+          Inputs="@(NativeSource)" Outputs="$(NativeDll)">
+    <Exec Command="&quot;$(RepoRoot)build_native.bat&quot;" />
+  </Target>
+
+  <!-- DLL nukopijuojama šalia ShopGui.exe -->
+  <Target Name="CopyNative" AfterTargets="Build" Condition="Exists('$(NativeDll)')">
+    <Copy SourceFiles="$(NativeDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>
