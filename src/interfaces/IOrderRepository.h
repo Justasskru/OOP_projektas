@@ -3,6 +3,8 @@
 #include <vector>
 #include "Orders/Order.h"
 
+// OOP - ABSTRAKCIJA: saugykla nenurodant, kur saugoma.
+// SOLID - D: OrderService priklauso nuo šios sąsajos, ne nuo SQLite.
 class IOrderRepository {
 public:
     virtual ~IOrderRepository() = default;

@@ -5,6 +5,7 @@
 #include "interfaces/ILinePricer.h"
 
 // Tik spausdina čekį.
+// SOLID - S: tik suformuoja čekį.
 class ReceiptPrinter {
     const ILinePricer& pricer_;
     std::ostream& out_;

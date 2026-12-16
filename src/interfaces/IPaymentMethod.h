@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 
+// OOP - ABSTRAKCIJA: nusako, KĄ daro mokėjimo būdas, bet ne kaip.
+// SOLID - O: naujas mokėjimo būdas yra nauja klasė.
 class IPaymentMethod {
 public:
     virtual ~IPaymentMethod() = default;

@@ -2,6 +2,7 @@
 #include "Orders/OrderItem.h"
 
 // Vienos eilutės sumos - to reikia ReceiptPrinter.
+// SOLID - I: čekiui reikia tik eilučių sumų.
 class ILinePricer {
 public:
     virtual ~ILinePricer() = default;

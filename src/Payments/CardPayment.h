@@ -5,6 +5,7 @@
 #include <utility>
 #include "interfaces/IPaymentMethod.h"
 
+// OOP - ABSTRAKCIJOS REALIZACIJA: IPaymentMethod kortelei.
 class CardPayment : public IPaymentMethod {
     std::string number_;
 
@@ -13,6 +14,7 @@ public:
         number_.erase(std::remove(number_.begin(), number_.end(), ' '), number_.end());
     }
 
+    // OOP - POLIMORFIZMAS: tikrina kortelės numerį.
     bool pay(double amount) override {
         return amount > 0 && number_.size() == 16 &&
                std::all_of(number_.begin(), number_.end(),

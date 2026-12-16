@@ -7,6 +7,8 @@
 #include "interfaces/IShippable.h"
 
 // Fizinė prekė - siunčiama, pristatymo kaina priklauso nuo svorio.
+// OOP - PAVELDĖJIMAS: paveldi Product ir įgyvendina IShippable.
+// SOLID - L: tinka visur, kur laukiama Product.
 class PhysicalProduct : public Product, public IShippable {
     double weight_;
 
@@ -14,6 +16,7 @@ public:
     PhysicalProduct(std::string name, double price, double weight)
         : Product(std::move(name), price), weight_(weight) {}
 
+    // OOP - POLIMORFIZMAS: savas getDescription() variantas.
     std::string getDescription() const override {
         std::ostringstream weight;
         weight << std::fixed << std::setprecision(2) << weight_;

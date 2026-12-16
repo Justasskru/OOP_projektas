@@ -3,6 +3,8 @@
 
 class Order;
 
+// OOP - ABSTRAKCIJA: bendra nuolaidų sąsaja.
+// SOLID - O: nauja nuolaida yra nauja klasė, skaičiuoklė nesikeičia.
 class IDiscountStrategy {
 public:
     virtual ~IDiscountStrategy() = default;

@@ -11,6 +11,7 @@ class CashPayment : public IPaymentMethod {
 public:
     explicit CashPayment(double tendered) : tendered_(tendered) {}
 
+    // OOP - POLIMORFIZMAS: tikrina, ar pakanka grynųjų.
     bool pay(double amount) override {
         const double tolerance = 0.005;           // double apvalinimo paklaida
         if (amount <= 0 || tendered_ + tolerance < amount) return false;

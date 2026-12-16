@@ -18,5 +18,6 @@ double OrderPriceCalculator::calculate(const Order& order, const IDiscountStrate
         shipping += lineShipping(item);
     }
     // nuolaida taikoma prekėms, ne pristatymui
+    // OOP - POLIMORFIZMAS: apply() priklauso nuo pasirinktos nuolaidos.
     return discount.apply(subtotal, order) + shipping;
 }

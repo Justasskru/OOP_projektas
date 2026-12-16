@@ -8,6 +8,7 @@
 #include "Payments/CashPayment.h"
 #include "Payments/PayPalPayment.h"
 
+// SOLID - O: naujai nuolaidai ar mokėjimui pridedama viena eilutė šiuose sąrašuose.
 std::vector<DiscountOption> makeDiscountOptions() {
     return {
         {"Be nuolaidos", [] { return std::make_unique<NoDiscount>(); }},

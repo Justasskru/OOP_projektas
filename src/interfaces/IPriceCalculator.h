@@ -3,6 +3,7 @@
 #include "interfaces/IDiscountStrategy.h"
 
 // Viso užsakymo suma - to reikia OrderService.
+// SOLID - I: atskirta nuo ILinePricer, servisui reikia tik bendros sumos.
 class IPriceCalculator {
 public:
     virtual ~IPriceCalculator() = default;

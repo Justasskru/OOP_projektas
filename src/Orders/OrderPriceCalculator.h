@@ -3,6 +3,7 @@
 #include "interfaces/IPriceCalculator.h"
 
 // Atsakinga tik už kainų skaičiavimą.
+// SOLID - S: atsakinga tik už kainų skaičiavimą.
 class OrderPriceCalculator : public IPriceCalculator, public ILinePricer {
 public:
     double lineTotal(const OrderItem& item) const override;

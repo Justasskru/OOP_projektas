@@ -6,6 +6,8 @@
 // Užsakymai SQLite duomenų bazėje:
 //   orders      - vienas įrašas vienam užsakymui (id, sukūrimo laikas)
 //   order_items - užsakymo prekės (order_id, product_id, quantity)
+// SOLID - S: tik saugo ir skaito užsakymus.
+// OOP - ABSTRAKCIJOS REALIZACIJA: IOrderRepository su SQLite.
 class SqliteOrderRepository : public IOrderRepository {
     SqliteDatabase& db_;
     const IProductCatalog& catalog_;

@@ -10,6 +10,7 @@ class PayPalPayment : public IPaymentMethod {
 public:
     explicit PayPalPayment(std::string email) : email_(std::move(email)) {}
 
+    // OOP - POLIMORFIZMAS: tikrina el. pašto formatą.
     bool pay(double amount) override {
         static const std::regex pattern(R"([^@\s]+@[^@\s.]+(\.[^@\s.]+)+)");
         return amount > 0 && std::regex_match(email_, pattern);

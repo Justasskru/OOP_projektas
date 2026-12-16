@@ -21,6 +21,7 @@ struct ShopFacade::Impl {
     std::vector<PaymentOption> paymentOptions = makePaymentOptions();
     Order cart;   // dar neišsaugotas užsakymas
 
+    // DEPENDENCY INJECTION: čia sukurti objektai sujungiami tarpusavyje.
     explicit Impl(const std::string& path)
         : database(path),
           catalog(database),

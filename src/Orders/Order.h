@@ -4,6 +4,8 @@
 
 // Užsakymas (kol neapmokėtas - krepšelis).
 // ID suteikia saugykla, kai užsakymas išsaugomas; iki tol ID = 0.
+// OOP - INKAPSULIACIJA: id_ ir items_ privatūs, keičiami tik per metodus.
+// SOLID - S: klasė tik saugo užsakymo prekes, kainos neskaičiuoja.
 class Order {
     int id_ = 0;
     std::vector<OrderItem> items_;
